@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Taiwan Weather GIS Dashboard | CWA × Database × Leaflet</title>
+  
+  <!-- Modern Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Local Leaflet CSS (with CDN fallback) -->
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  
+  <!-- Custom Styles (with cache busting) -->
+  <link rel="stylesheet" href="/static/css/style.css?v=20260921_5">
+</head>
+<body>
+
+  <!-- Top App Navigation Bar -->
+  <header class="app-header">
+    <div class="brand-wrapper">
+      <div class="brand-icon">🌦️</div>
+      <div>
+        <h1 class="brand-title">Taiwan Weather GIS Dashboard</h1>
+      </div>
+      <span class="brand-badge">DIC-2 Live</span>
+    </div>
+
+    <div class="header-actions">
+      <div class="status-badge">
+        <span class="status-dot"></span>
+        <span id="cwaStatusText">CWA Open Data × SQLite</span>
+      </div>
+      <button class="btn-refresh" id="btnRefresh" title="從中央氣象署抓取最新資料庫記錄">
+        <span>⚡</span> 重新抓取 CWA
+      </button>
+    </div>
+  </header>
+
+  <!-- Main App Body -->
+  <main class="app-container">
+    
+    <!-- Left Sidebar: Controls, Information & Chart -->
+    <aside class="sidebar">
+      
+      <!-- City Selector -->
+      <div class="control-group">
+        <label class="control-label" for="citySelect">選擇預報縣市 (City / County)</label>
+        <select id="citySelect" class="custom-select">
+          <option value="臺中市">載入全台縣市中...</option>
+        </select>
+      </div>
+
+      <!-- Metric Pills -->
+      <div class="control-group">
+        <label class="control-label">地圖指標切換 (Map Metric)</label>
+        <div class="metric-pills">
+          <button class="pill-btn active" data-metric="maxt" id="btnMetricMaxT">最高溫</button>
+          <button class="pill-btn" data-metric="mint" id="btnMetricMinT">最低溫</button>
+          <button class="pill-btn" data-metric="pop" id="btnMetricPoP">降雨機率</button>
+        </div>
+      </div>
+
+      <!-- Selected Location Weather Card -->
+      <section class="weather-card" id="weatherInfoCard">
+        <div class="card-header-row">
+          <div>
+            <h2 class="location-title" id="cardLocation">臺中市</h2>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">中央氣象署 36 小時預報</div>
+          </div>
+          <span class="forecast-time-badge" id="cardForecastTime">今明預報</span>
+        </div>
+
+        <div class="weather-main-row">
+          <div class="weather-temp-huge" id="cardMaxTemp">30°</div>
+          <div class="weather-condition-box">
+            <div class="weather-icon-huge" id="cardWeatherIcon">⛅</div>
+            <div class="weather-condition-text" id="cardWeatherDesc">晴時多雲</div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-item">
+            <div class="metric-item-label">最低溫度</div>
+            <div class="metric-item-value" id="cardMinVal">26.0 °C</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-item-label">最高溫度</div>
+            <div class="metric-item-value" id="cardMaxVal">30.0 °C</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-item-label">降雨機率</div>
+            <div class="metric-item-value" id="cardRainVal">0 %</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-item-label">地理坐標</div>
+            <div class="metric-item-value" id="cardCoordsVal">24.162, 120.647</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Forecast Trend Chart -->
+      <section class="chart-container">
+        <div class="chart-header">
+          <h3 class="chart-title">36 小時氣溫與降雨趨勢 (Forecast Trend)</h3>
+        </div>
+        <div class="chart-canvas-wrapper">
+          <canvas id="forecastChart"></canvas>
+        </div>
+      </section>
+
+    </aside>
+
+    <!-- Right Side: Leaflet Interactive GIS Map -->
+    <section class="map-container">
+      <div id="map"></div>
+
+      <!-- Map Choropleth Legend -->
+      <div class="map-legend" id="mapLegend">
+        <div class="legend-title" id="legendTitle">最高溫 (°C)</div>
+        <div class="legend-bar" id="legendBar"></div>
+        <div class="legend-labels">
+          <span id="legendMin">15°C</span>
+          <span id="legendMax">35°C</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Libraries: Local First, with CDN Fallback -->
+  <script src="/static/vendor/leaflet/leaflet.js"></script>
+  <script>
+    if (typeof L === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>');
+    }
+  </script>
+
+  <script src="/static/vendor/chart.umd.min.js"></script>
+  <script>
+    if (typeof Chart === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"><\/script>');
+    }
+  </script>
+
+  <!-- App Application Scripts with Cache Buster -->
+  <script src="/static/js/map.js?v=20260921_5"></script>
+  <script src="/static/js/app.js?v=20260921_5"></script>
+</body>
+</html>
